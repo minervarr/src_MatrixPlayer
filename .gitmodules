@@ -15,4 +15,4 @@
 	url = https://github.com/minervarr/fonts
 [submodule "framework/xboom"]
 	path = framework/xboom
-	url = https://github.com/minervarr/reapj_lgSpeaker.git
+	url = https://github.com/minervarr/src_ReapjLgSpeaker.git
