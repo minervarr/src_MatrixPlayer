@@ -22,3 +22,6 @@
 [submodule "framework/xboom_linux"]
 	path = framework/xboom_linux
 	url = https://github.com/minervarr/src-linux-lg-speaker-control.git
+[submodule "packaging/windows"]
+	path = packaging/windows
+	url = https://github.com/minervarr/src-windows-matrix-player.git
