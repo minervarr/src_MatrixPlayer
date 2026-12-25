@@ -22,3 +22,9 @@
 [submodule "framework/xboom_linux"]
 	path = framework/xboom_linux
 	url = https://github.com/minervarr/src-linux-lg-speaker-control.git
+[submodule "framework/sony"]
+	path = framework/sony
+	url = /home/nerio/pkg_t30/split/minervarr/src-sony-headphones
+[submodule "framework/sony_linux"]
+	path = framework/sony_linux
+	url = /home/nerio/pkg_t30/split/minervarr/src-linux-sony-headphones

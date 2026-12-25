@@ -153,6 +153,13 @@ else()
         list(APPEND MATRIX_LINUX_AUDIO_LIBS xboom_platform_linux)
     endif()
 
+    # The headphones' own settings (framework/sony, framework/sony_linux): a link of
+    # its own to Sony headphones, independent of the A2DP backend.
+    if(TARGET sonyLinux)
+        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/headphone_state.cc src/os/headphone_control.cc)
+        list(APPEND MATRIX_LINUX_AUDIO_LIBS sonyLinux)
+    endif()
+
     add_executable(matrix_player
         ${MATRIX_PLAYER_PORTABLE_SOURCES}
         ${MATRIX_LINUX_AUDIO_SOURCES}
@@ -169,6 +176,9 @@ else()
     endif()
     if(TARGET xboom_platform_linux)
         target_compile_definitions(matrix_player PRIVATE MATRIX_HAVE_XBOOM)
+    endif()
+    if(TARGET sonyLinux)
+        target_compile_definitions(matrix_player PRIVATE MATRIX_HAVE_SONY)
     endif()
 
     target_include_directories(matrix_player PRIVATE

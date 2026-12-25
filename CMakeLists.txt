@@ -269,6 +269,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_subdirectory(framework/xboom_linux xboom_linux_build)
 endif()
 
+# ---------- sony headphones (Sony MDR control link, framework/, firstparty) ----------
+# The headphones' OWN settings (noise cancelling, equaliser, battery) over their
+# RFCOMM channel — never the A2DP stream. framework/sony is the portable C11 core
+# (src-sony-headphones); framework/sony_linux is its Linux transport
+# (src-linux-sony-headphones, kernel RFCOMM sockets, no BlueZ library needed).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_subdirectory(framework/sony sony_build)
+    add_subdirectory(framework/sony_linux sony_linux_build)
+endif()
+
 # ---------- vk_canvas (Vulkan 2D canvas engine, framework/, firstparty submodule) ----------
 # The font engine is its OWN submodule (framework/vulkan_font_engine), no longer
 # nested inside vk_canvas. One variable tells vk_canvas where it is.
