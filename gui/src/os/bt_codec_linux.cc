@@ -25,6 +25,7 @@
 #include <mutex>
 
 #include "backends/bluetooth/bluez_a2dp.h"
+#include "os/a2dp_vendor.hh"
 
 namespace {
 
@@ -114,6 +115,16 @@ Config activeConfig() {
     if (!t.exists) return c;   // connected, but nothing is streaming to it
 
     c.codec = codecFromA2dp(t.codecId);
+    if (t.codecId == 0xFF) {
+        // A vendor codec: the Configuration blob says which one. Anything not
+        // recognised stays Unknown rather than being called LDAC by elimination.
+        switch (a2dpvendor::classify(t.configuration.data(), t.configuration.size())) {
+        case a2dpvendor::Vendor::Ldac:   c.codec = bt_codec::kLdac; break;
+        case a2dpvendor::Vendor::AptX:   c.codec = bt_codec::kAptX; break;
+        case a2dpvendor::Vendor::AptXHd: c.codec = bt_codec::kAptXHd; break;
+        default: break;
+        }
+    }
     // Rate and depth are inside the transport's Configuration blob and are
     // codec-specific to parse. Left at zero rather than guessed: summary()
     // prints only the fields it was actually given, so the readout says "SBC"
