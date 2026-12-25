@@ -73,21 +73,21 @@ _mpg123ver=1.32.10
 # MATRIX_LOCAL_SRC (set by scripts/linux/build.sh --packages after it has
 # verified everything is committed and pushed) swaps the GitHub clone for a
 # clone of the local checkout: same commits, no download.
-_repo="git+https://github.com/minervarr/src_MatrixPlayer.git"
-_canvas="git+https://github.com/minervarr/src_VkCanvasLbLaw.git"
-_fonts="git+https://github.com/minervarr/src_VulkanFontEngine.git"
+_repo="git+https://github.com/minervarr/src-matrix-player.git"
+_canvas="git+https://github.com/minervarr/src-vulkan-canvas-engine.git"
+_fonts="git+https://github.com/minervarr/src-vulkan-font-engine.git"
 if [[ -n "${MATRIX_LOCAL_SRC:-}" ]]; then
     _repo="git+file://${MATRIX_LOCAL_SRC}"
     # The shared libraries are siblings of the app checkout (one copy of each, T30).
-    _canvas="git+file://$(dirname "${MATRIX_LOCAL_SRC}")/src_VkCanvasLbLaw"
-    _fonts="git+file://$(dirname "${MATRIX_LOCAL_SRC}")/src_VulkanFontEngine"
+    _canvas="git+file://$(dirname "${MATRIX_LOCAL_SRC}")/src-vulkan-canvas-engine"
+    _fonts="git+file://$(dirname "${MATRIX_LOCAL_SRC}")/src-vulkan-font-engine"
 fi
 
-# src_VkCanvasLbLaw and src_VulkanFontEngine are cloned NEXT TO matrix_player (same names as the sibling
+# src-vulkan-canvas-engine and src-vulkan-font-engine are cloned NEXT TO matrix_player (same names as the sibling
 # checkouts), which is exactly where CMakeLists.txt looks for them by default.
 source=("matrix_player::${_repo}#branch=main"
-        "src_VkCanvasLbLaw::${_canvas}#branch=main"
-        "src_VulkanFontEngine::${_fonts}#branch=main"
+        "src-vulkan-canvas-engine::${_canvas}#branch=main"
+        "src-vulkan-font-engine::${_fonts}#branch=main"
         "https://www.mpg123.de/download/mpg123-${_mpg123ver}.tar.bz2"
         'matrix-player.desktop'
         'matrix-player.svg')
@@ -171,9 +171,9 @@ prepare() {
     fi
 
     # The font engine's own submodule (FreeType, the Debug oracle) lives beside it.
-    ( cd "${srcdir}/src_VulkanFontEngine"
+    ( cd "${srcdir}/src-vulkan-font-engine"
       if [[ -n "${MATRIX_LOCAL_SRC:-}" ]]; then
-          _local_submodules "$(dirname "${MATRIX_LOCAL_SRC}")/src_VulkanFontEngine"
+          _local_submodules "$(dirname "${MATRIX_LOCAL_SRC}")/src-vulkan-font-engine"
       else
           git submodule update --init --recursive
       fi )
@@ -234,9 +234,9 @@ build() {
 
 check() {
     # The audio path's bit-exactness gate (dsp_null_test) no longer lives in this
-    # repository: it moved with the engine's tests to test_AudioEngine. Packaging
+    # repository: it moved with the engine's tests to test-audio-engine. Packaging
     # must not depend on a test_ repository, so nothing is verified here. Run
-    # dsp_null_test from test_AudioEngine before releasing a package.
+    # dsp_null_test from test-audio-engine before releasing a package.
     :
 }
 
@@ -283,11 +283,11 @@ _package_variant() {
     install -Dm644 matrix_player/LICENSE "${_lic}/LICENSE"
     for f in \
         "framework/audio_engine/LICENSE:audio_engine" \
-        "../src_VkCanvasLbLaw/LICENSE:vk_canvas" \
+        "../src-vulkan-canvas-engine/LICENSE:vk_canvas" \
         "framework/audio_engine/third_party/flac/COPYING.Xiph:libFLAC" \
         "framework/audio_engine/third_party/libusb/COPYING:libusb" \
-        "../src_VulkanFontEngine/LICENSE:vulkan_font_engine" \
-        "../src_VulkanFontEngine/third_party/freetype/LICENSE.TXT:freetype" \
+        "../src-vulkan-font-engine/LICENSE:vulkan_font_engine" \
+        "../src-vulkan-font-engine/third_party/freetype/LICENSE.TXT:freetype" \
         "third_party/soxr/COPYING.LGPL:soxr" \
         "third_party/libjpeg-turbo/LICENSE.md:libjpeg-turbo"
     do

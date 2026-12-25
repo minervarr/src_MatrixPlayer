@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(matrix_player_android)
 
-# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src_MatrixPlayer.
+# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src-matrix-player.
 # Override any of them with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=...
 get_filename_component(MINERVARR_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUTE)
-set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src_VkCanvasLbLaw"    CACHE PATH "src_VkCanvasLbLaw checkout (shared)")
-set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine checkout (shared)")
+set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src-vulkan-canvas-engine"    CACHE PATH "src-vulkan-canvas-engine checkout (shared)")
+set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src-vulkan-font-engine" CACHE PATH "src-vulkan-font-engine checkout (shared)")
 
 # Reached via app/build.gradle's externalNativeBuild.cmake.path. REPO_ROOT is
 # two levels up from this file (android/ is a sibling of core/, gui/,

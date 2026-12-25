@@ -57,4 +57,4 @@ else()
     target_link_libraries(matrix_core PRIVATE Threads::Threads)
 endif()
 
-# (The assert-based tests and matrix_fixture_gen live in test_MatrixPlayer.)
+# (The assert-based tests and matrix_fixture_gen live in test-matrix-player.)
