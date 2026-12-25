@@ -832,6 +832,16 @@ private:
 
     void drawBluetoothCodecSection(Canvas& canvas, const Rect& c, float& y, float pad);
     bool handleBluetoothCodecClick(int x, int y);
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    // "Best codec": asks the sound server (PipeWire) for the best codec the headphones offer and
+    // confirms it by reading it back. Runs on a worker thread; the sentence below is what it said.
+    LayoutRect btBestCodecRc_{};
+    std::mutex btCodecMu_;
+    std::string btCodecMsg_;
+    std::atomic<bool> btCodecBusy_{false};
+    std::thread btCodecThread_;   // joined before a new request and in the destructor
+    bool handleBestCodecClick(int x, int y);
+#endif
 #ifdef MATRIX_HAVE_SONY
     // Noise-control buttons of the connected Sony headphones. Rects are cleared every frame the
     // panel is drawn, so a control that is not drawn is never clickable.

@@ -17,7 +17,9 @@
 #include "os/file_byte_reader.hh"
 #include "utf8.hh"
 #ifdef MATRIX_HAVE_BLUETOOTH
-#include "os/bt_claim.hh"   // claim/release the adapter from PipeWire
+#include "os/bt_claim.hh"
+#include "os/pipewire_codec.hh"
+#include <thread>   // claim/release the adapter from PipeWire
 #endif
 #include <cstdio>
 #include <cstdlib>
@@ -5881,6 +5883,9 @@ void PlayerWindow::onPanelClick(int x, int y) {
         // AAudio branch, below them, and its rects are empty on every other
         // backend, so this can never swallow a click meant for something else.
         if (handleBluetoothCodecClick(x, y)) return;
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+        if (handleBestCodecClick(x, y)) return;
+#endif
 #ifdef MATRIX_HAVE_SONY
         if (handleHeadphoneClick(x, y)) return;
 #endif
@@ -6357,6 +6362,9 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                                            metrics_.space(panels::kMinActionBtnW), byApply, (int)btnH,
                                            true, true);
     asBtnApply_ = asRects[0];
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    btBestCodecRc_ = LayoutRect{};
+#endif
 #ifdef MATRIX_HAVE_SONY
     hpNcOffRc_ = hpNcOnRc_ = hpAmbientRc_ = LayoutRect{};
     for (auto& r : hpEqRc_) r = LayoutRect{};
@@ -6541,6 +6549,20 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
             caption("Apply restarts the audio server (PipeWire) for 1-2 s. Other apps cannot "
                     "use Bluetooth output or its microphone until you close Matrix Player or apply another output.",
                     CLR_WARNING);
+        }
+        if (!btDevice_.empty()) {
+            // Asks the SOUND SERVER, not the headphones. Probed, switched, then read back; if the
+            // server does not list a known codec nothing changes and the sentence says so.
+            y += metrics_.space(SP_SM);
+            const float cbH = metrics_.space(50.0f);
+            btBestCodecRc_ = { (int)(c.x + pad), (int)y,
+                               (int)(c.x + pad + metrics_.space(260.0f)), (int)(y + cbH) };
+            panels::drawButton(canvas, btBestCodecRc_, btCodecBusy_.load() ? "Switching..." : "Best codec",
+                               false, metrics_.text.body, false, !btCodecBusy_.load());
+            y += cbH + metrics_.space(SP_SM);
+            std::string msg;
+            { std::lock_guard<std::mutex> lk(btCodecMu_); msg = btCodecMsg_; }
+            if (!msg.empty()) caption(msg.c_str(), CLR_TEXT_DIM);
         }
 #ifdef MATRIX_HAVE_SONY
         if (headphones_.isOpen()) {
@@ -6846,6 +6868,23 @@ bool PlayerWindow::handleHeadphoneClick(int x, int y) {
     for (int i = 0; i < 9; ++i)
         if (ptInRect(hpEqRc_[i], x, y)) { headphones_.setEqPreset(kEqIds[i]); return true; }
     return false;
+}
+#endif
+
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+bool PlayerWindow::handleBestCodecClick(int x, int y) {
+    if (!ptInRect(btBestCodecRc_, x, y)) return false;
+    if (btCodecBusy_.exchange(true)) return true;   // one request at a time
+    if (btCodecThread_.joinable()) btCodecThread_.join();   // the previous one has finished
+    const std::string mac = btDevice_.mac;
+    btCodecThread_ = std::thread([this, mac] {
+        pwcodec::Result r = pwcodec::selectBest(mac);
+        { std::lock_guard<std::mutex> lk(btCodecMu_); btCodecMsg_ = r.message; }
+        btCodecBusy_.store(false);
+        host_->postAppEvent((int)AppEvent::HeadphonesChanged);
+    });
+    invalidate();
+    return true;
 }
 #endif
 
@@ -11905,6 +11944,14 @@ void PlayerWindow::shutdown() {
     // never touches the Renderer, but a decode completing after this point
     // would notify a dying window.
     stopArtDecodeThread();
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    // The best-codec worker runs `pactl`; wait for it (each call is bounded to 4 s) so it never
+    // touches a destroyed window.
+    if (btCodecThread_.joinable()) btCodecThread_.join();
+#endif
+#ifdef MATRIX_HAVE_SONY
+    headphones_.close();
+#endif
     lap("workers");
     // Same rule as applyAudioSettingsPanel(): close the backend by name rather
     // than leaving it to ~PlayerWindow, so teardown order is stated here.

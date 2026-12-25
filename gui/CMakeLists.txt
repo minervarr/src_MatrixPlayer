@@ -141,7 +141,7 @@ else()
     # the AutoEQ key — is in MATRIX_BT_CODEC_SOURCE with the portable half,
     # because the capture tool needs that one and never needs an output.
     if(TARGET ae_bluetooth)
-        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/bt_output.cc src/os/bt_claim.cc)
+        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/bt_output.cc src/os/bt_claim.cc src/os/pipewire_codec.cc)
         list(APPEND MATRIX_LINUX_AUDIO_LIBS ae_bluetooth)
     endif()
 
