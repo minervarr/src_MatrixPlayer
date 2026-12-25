@@ -1,0 +1,18 @@
+[submodule "libs/thirdparty/soxr"]
+	path = third_party/soxr
+	url = https://github.com/chirlu/soxr.git
+[submodule "libs/firstparty/audio_engine"]
+	path = framework/audio_engine
+	url = https://github.com/minervarr/src_AudioEngine.git
+[submodule "libs/thirdparty/libjpeg-turbo"]
+	path = third_party/libjpeg-turbo
+	url = https://github.com/libjpeg-turbo/libjpeg-turbo.git
+[submodule "libs/firstparty/archive_engine"]
+	path = framework/archive_engine
+	url = https://github.com/minervarr/src_ArchiveEngine.git
+[submodule "assets/fonts"]
+	path = assets/fonts
+	url = https://github.com/minervarr/fonts
+[submodule "framework/xboom"]
+	path = framework/xboom
+	url = https://github.com/minervarr/reapj_lgSpeaker.git

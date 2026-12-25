@@ -1,0 +1,153 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = "io.nava.matrixplayer"
+
+    lint {
+        disable 'ExpiredTargetSdkVersion'
+    }
+
+    // This said 35, and 35 is NOT installed here (/opt/android-sdk has 36 and
+    // 37). Gradle then tried to install it and failed with "The SDK directory
+    // is not writable" — the SDK is root-owned, so the build could not even
+    // start. Verified by running it, not inferred.
+    compileSdkVersion 36
+    ndkVersion = "29.0.14206865"
+
+    defaultConfig {
+        applicationId "io.nava.matrixplayer"
+        minSdkVersion 26          // AAudio floor
+        // >=30 is what MANAGE_EXTERNAL_STORAGE semantics need; 36 is what this
+        // app actually wants. Android 16 stops honouring orientation and
+        // resizability restrictions on large screens, and this UI derives its
+        // orientation from the window's own shape (gui/src/ui_orientation.hh)
+        // rather than asking for one — so 36's behaviour IS the design, not a
+        // hazard to guard against. Edge-to-edge likewise stops being optional,
+        // and AndroidHost already queries the safe area every frame.
+        targetSdkVersion 36
+        versionCode 1
+        versionName "0.1.0-android-slice"
+
+        // core/CMakeLists.txt's Debug-only block (variants_test/stats_test/
+        // matrix_fixture_gen — desktop test executables, not part of this
+        // app) references ${CMAKE_SOURCE_DIR}/tools/fixture_gen.cpp, which
+        // resolves against the top-level CMake project — the repo root on
+        // desktop, but android/ here (a different top-level project),
+        // breaking that path. Forcing Release for the native side
+        // regardless of the Gradle Debug/Release variant sidesteps that
+        // block entirely without touching core/CMakeLists.txt, and matches
+        // this slice's real need (no desktop-only test tooling).
+        externalNativeBuild {
+            cmake {
+                arguments "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
+    }
+
+    buildFeatures {
+        // The AOAS client contract (aidl/io/nava/aoas/*.aidl — verbatim copies
+        // of the server repo's aidl/ files) compiles to the Java stubs
+        // AoasClient.java binds through. Without this the build silently
+        // ships no binder interface and the AOAS backend cannot exist.
+        aidl = true
+    }
+
+    sourceSets {
+        main {
+            // archive_engine ships a Java half for the one thing its native
+            // code cannot reach on its own: MediaStore, which has no NDK API.
+            // It is compiled from the submodule rather than copied, so the two
+            // halves of arc::fs::MediaIndex cannot drift — media_index_jni.cpp
+            // looks the class up by name and checks every method signature,
+            // and a copy that fell behind would fail that check at runtime
+            // instead of at build time.
+            //
+            // A source directory rather than an AAR because that is how every
+            // other first-party dependency arrives here: as sources, built into
+            // this app, with no publishing step in between.
+            java.srcDirs += '../../framework/archive_engine/platform/android/src/main/java'
+            // ...but only the storage half. ArchiveEngine.java is the AAR's
+            // libarchive wrapper, and its static block does
+            // System.loadLibrary("archive_engine") — a library this APK does
+            // not contain, because arc_archive is compiled out here. Nothing
+            // calls it, so it would never actually run; a class that throws
+            // UnsatisfiedLinkError the moment anyone touches it is still not
+            // worth shipping.
+            java.exclude '**/ArchiveEngine.java'
+
+            // app_shell ships a Java half for the one thing native Android
+            // code cannot do for itself: hold a focusable view for an input
+            // method. AppShellActivity owns the off-screen EditText, the
+            // TextWatcher and the InputMethodManager calls; MatrixPlayerActivity
+            // is the three-line subclass this app names in its manifest.
+            //
+            // Sources rather than an AAR, same as archive_engine above and for
+            // the same reason: every first-party dependency in this tree
+            // arrives as sources built into the app, with no publishing step in
+            // between. The native half (os/activity_bridge.cc) is already
+            // linked via app_shell_android — only the Java half was missing,
+            // which is why showKeyboard() was a silent no-op.
+            java.srcDirs += '../../../src_VkCanvasLbLaw/app_shell/platform/android/java'
+        }
+    }
+
+    // Release signing is read from android/keystore.properties (git-ignored, never committed):
+    //   storeFile=/absolute/path/to/your.jks
+    //   storePassword=...
+    //   keyAlias=...
+    //   keyPassword=...
+    // Without that file the release build is simply left unsigned.
+    signingConfigs {
+        release {
+            def ksFile = rootProject.file("keystore.properties")
+            if (ksFile.exists()) {
+                def ks = new Properties()
+                ksFile.withInputStream { ks.load(it) }
+                storeFile file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig = rootProject.file("keystore.properties").exists() ? signingConfigs.release : null
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "../CMakeLists.txt"
+        }
+    }
+
+    splits {
+        abi {
+            enable = true
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86_64"
+            universalApk = false
+        }
+    }
+}
+
+// android/CMakeLists.txt's vce_compile_slang() writes .spv files directly into
+// app/src/main/assets/shaders/ as a side effect of the native build. AGP's
+// asset-merge tasks don't know that write is coming — they only track
+// declared source-set inputs — so without this, mergeDebugAssets/
+// mergeReleaseAssets run (and get cached as up-to-date) before CMake has
+// produced anything, and the shaders silently never reach the APK. Same
+// ordering trap gui/CMakeLists.txt's copy_shader_assets comment already
+// warns about on desktop, here on the Gradle side instead of CMake's own
+// POST_BUILD ordering.
+afterEvaluate {
+    def nativeBuildTasks = tasks.matching { it.name.startsWith("buildCMake") }
+    tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+        dependsOn nativeBuildTasks
+    }
+}
