@@ -261,9 +261,12 @@ add_subdirectory(framework/audio_engine)
 # Linux only (BlueZ RFCOMM); the library skips its platform target with a
 # warning when the BlueZ headers are missing, and gui/ keys off the TARGET.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    set(XBOOM_BUILD_TESTS    OFF CACHE BOOL "" FORCE)
-    set(XBOOM_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    add_subdirectory(framework/xboom/ccxxVersion xboom_build)
+    # framework/xboom is the portable core (src-lg-speaker-control); framework/xboom_linux is its
+    # Linux platform repository (BlueZ RFCOMM transport, src-linux-lg-speaker-control). The
+    # C ABI shared library is only for front ends that bind it, so it is not built here.
+    set(XBOOM_BUILD_FFI OFF CACHE BOOL "" FORCE)
+    add_subdirectory(framework/xboom xboom_build)
+    add_subdirectory(framework/xboom_linux xboom_linux_build)
 endif()
 
 # ---------- vk_canvas (Vulkan 2D canvas engine, framework/, firstparty submodule) ----------

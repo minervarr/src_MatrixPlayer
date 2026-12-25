@@ -145,7 +145,7 @@ else()
         list(APPEND MATRIX_LINUX_AUDIO_LIBS ae_bluetooth)
     endif()
 
-    # The speaker's own volume (framework/xboom). Independent of the A2DP
+    # The speaker's own volume (framework/xboom, framework/xboom_linux). Independent of the A2DP
     # backend: it is a second link, used only when the Bluetooth output is
     # active and its device is an XBOOM speaker.
     if(TARGET xboom_platform_linux)
