@@ -37,7 +37,7 @@ pkgver=0.1.0.r222.g9810987
 pkgrel=1
 arch=('x86_64')
 url='https://github.com/minervarr/Matrix_Player'
-license=('custom')
+license=('AGPL3')
 
 # Only these six are dynamic. Everything else — libFLAC, libmpg123, libusb,
 # soxr, libjpeg-turbo, freetype, sqlite3 — is linked statically into
