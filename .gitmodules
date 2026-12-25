@@ -16,3 +16,6 @@
 [submodule "framework/xboom"]
 	path = framework/xboom
 	url = https://github.com/minervarr/src-lg-speaker-control.git
+[submodule "android"]
+	path = android
+	url = https://github.com/minervarr/src-android-matrix-player.git
