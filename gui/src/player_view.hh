@@ -832,6 +832,12 @@ private:
 
     void drawBluetoothCodecSection(Canvas& canvas, const Rect& c, float& y, float pad);
     bool handleBluetoothCodecClick(int x, int y);
+#ifdef MATRIX_HAVE_SONY
+    // Noise-control buttons of the connected Sony headphones. Rects are cleared every frame the
+    // panel is drawn, so a control that is not drawn is never clickable.
+    LayoutRect hpNcOffRc_{}, hpNcOnRc_{}, hpAmbientRc_{};
+    bool handleHeadphoneClick(int x, int y);
+#endif
     void seedBtEditFromDevice();
 #ifdef _WIN32
     std::vector<WasapiDeviceInfo> asWasapiDevices_;  // index 0 shown as "(Default device)"

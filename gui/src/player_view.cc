@@ -5881,6 +5881,9 @@ void PlayerWindow::onPanelClick(int x, int y) {
         // AAudio branch, below them, and its rects are empty on every other
         // backend, so this can never swallow a click meant for something else.
         if (handleBluetoothCodecClick(x, y)) return;
+#ifdef MATRIX_HAVE_SONY
+        if (handleHeadphoneClick(x, y)) return;
+#endif
         for (int i = 0; i < (int)asBackendRowRects_.size(); i++)
             if (ptInRect(asBackendRowRects_[i], x, y)) {
                 asBackendSelIdx_ = i;
@@ -6354,6 +6357,9 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                                            metrics_.space(panels::kMinActionBtnW), byApply, (int)btnH,
                                            true, true);
     asBtnApply_ = asRects[0];
+#ifdef MATRIX_HAVE_SONY
+    hpNcOffRc_ = hpNcOnRc_ = hpAmbientRc_ = LayoutRect{};
+#endif
     panels::drawButton(canvas, asBtnApply_, "Apply", asHoverApply_, metrics_.text.body, true, true);
 
     const auto bodyClip = canvas.saveClip();
@@ -6535,6 +6541,36 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                     "use Bluetooth output or its microphone until you close Matrix Player or apply another output.",
                     CLR_WARNING);
         }
+#ifdef MATRIX_HAVE_SONY
+        if (headphones_.isOpen()) {
+            // The headphones' OWN noise control, not the A2DP stream. What is shown as active is
+            // what the headphones last reported, read back after each write.
+            const headphones::State hs = headphones_.state();
+            y += metrics_.space(SP_SM);
+            caption("Headphone noise control (their own setting):", CLR_TEXT_DIM);
+            if (!hs.error.empty()) {
+                caption(hs.error.c_str(), CLR_WARNING);
+            } else if (!hs.linked) {
+                caption("Connecting to the headphones...", CLR_TEXT_DIM);
+            } else {
+                const float hbH = metrics_.space(50.0f);
+                const float hbW = metrics_.space(200.0f);
+                float hx = (float)c.x + pad;
+                const bool isOff = hs.noise == headphones::NoiseMode::Off;
+                const bool isNc  = hs.noise == headphones::NoiseMode::NoiseCancelling;
+                const bool isAmb = hs.noise == headphones::NoiseMode::Ambient;
+                hpNcOffRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpNcOffRc_, "Off", false, metrics_.text.body, isOff, true);
+                hx += hbW + metrics_.space(SP_SM);
+                hpNcOnRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpNcOnRc_, "Noise cancelling", false, metrics_.text.body, isNc, true);
+                hx += hbW + metrics_.space(SP_SM);
+                hpAmbientRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpAmbientRc_, "Ambient", false, metrics_.text.body, isAmb, true);
+                y += hbH + metrics_.space(SP_SM);
+            }
+        }
+#endif
         y += metrics_.space(SP_MD);
     }
 #endif
@@ -6782,6 +6818,17 @@ void PlayerWindow::drawBluetoothCodecSection(Canvas& canvas, const Rect& c, floa
 // Returns true when the click was this section's. Each control cycles rather
 // than opening a menu: a popup is a second surface to lay out and dismiss, and
 // these are four short lists.
+#ifdef MATRIX_HAVE_SONY
+// A click on one of the headphones' noise-control buttons. The write is queued and read back by
+// the control worker; the button only looks selected once the headphones have said so.
+bool PlayerWindow::handleHeadphoneClick(int x, int y) {
+    if (ptInRect(hpNcOffRc_, x, y))   { headphones_.setNoiseMode(headphones::NoiseMode::Off); return true; }
+    if (ptInRect(hpNcOnRc_, x, y))    { headphones_.setNoiseMode(headphones::NoiseMode::NoiseCancelling); return true; }
+    if (ptInRect(hpAmbientRc_, x, y)) { headphones_.setNoiseMode(headphones::NoiseMode::Ambient, 10); return true; }
+    return false;
+}
+#endif
+
 bool PlayerWindow::handleBluetoothCodecClick(int x, int y) {
     if (ptInRect(asBtEnableRc_, x, y)) {
         // The system dialog. The result is not read back — this app's activity
