@@ -836,6 +836,8 @@ private:
     // Noise-control buttons of the connected Sony headphones. Rects are cleared every frame the
     // panel is drawn, so a control that is not drawn is never clickable.
     LayoutRect hpNcOffRc_{}, hpNcOnRc_{}, hpAmbientRc_{};
+    // Equaliser presets the XM4 declared (off, bright, excited, mellow, relaxed, vocal, treble, bass, speech).
+    LayoutRect hpEqRc_[9]{};
     bool handleHeadphoneClick(int x, int y);
 #endif
     void seedBtEditFromDevice();

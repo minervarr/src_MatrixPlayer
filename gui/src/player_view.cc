@@ -6359,6 +6359,7 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
     asBtnApply_ = asRects[0];
 #ifdef MATRIX_HAVE_SONY
     hpNcOffRc_ = hpNcOnRc_ = hpAmbientRc_ = LayoutRect{};
+    for (auto& r : hpEqRc_) r = LayoutRect{};
 #endif
     panels::drawButton(canvas, asBtnApply_, "Apply", asHoverApply_, metrics_.text.body, true, true);
 
@@ -6567,6 +6568,22 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                 hx += hbW + metrics_.space(SP_SM);
                 hpAmbientRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
                 panels::drawButton(canvas, hpAmbientRc_, "Ambient", false, metrics_.text.body, isAmb, true);
+                y += hbH + metrics_.space(SP_SM);
+
+                // Equaliser presets of the headphones themselves. Names and ids as the app's
+                // own enum has them (book/17_xm4Capabilities.tex): 0 off, 0x10.. the presets.
+                static const struct { const char* name; int id; } kEq[9] = {
+                    {"EQ off", 0x00}, {"Bright", 0x10}, {"Excited", 0x11}, {"Mellow", 0x12},
+                    {"Relaxed", 0x13}, {"Vocal", 0x14}, {"Treble", 0x15}, {"Bass", 0x16}, {"Speech", 0x17}};
+                const float eqW = metrics_.space(150.0f);
+                float ex = (float)c.x + pad;
+                for (int i = 0; i < 9; ++i) {
+                    if (ex + eqW > (float)c.x + (float)c.w - pad) { ex = (float)c.x + pad; y += hbH + metrics_.space(SP_SM); }
+                    hpEqRc_[i] = { (int)ex, (int)y, (int)(ex + eqW), (int)(y + hbH) };
+                    panels::drawButton(canvas, hpEqRc_[i], kEq[i].name, false, metrics_.text.body,
+                                       hs.eqPreset == kEq[i].id, true);
+                    ex += eqW + metrics_.space(SP_SM);
+                }
                 y += hbH + metrics_.space(SP_SM);
             }
         }
@@ -6825,6 +6842,9 @@ bool PlayerWindow::handleHeadphoneClick(int x, int y) {
     if (ptInRect(hpNcOffRc_, x, y))   { headphones_.setNoiseMode(headphones::NoiseMode::Off); return true; }
     if (ptInRect(hpNcOnRc_, x, y))    { headphones_.setNoiseMode(headphones::NoiseMode::NoiseCancelling); return true; }
     if (ptInRect(hpAmbientRc_, x, y)) { headphones_.setNoiseMode(headphones::NoiseMode::Ambient, 10); return true; }
+    static const int kEqIds[9] = {0x00, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
+    for (int i = 0; i < 9; ++i)
+        if (ptInRect(hpEqRc_[i], x, y)) { headphones_.setEqPreset(kEqIds[i]); return true; }
     return false;
 }
 #endif
