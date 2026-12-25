@@ -28,3 +28,6 @@
 [submodule "framework/sony_linux"]
 	path = framework/sony_linux
 	url = /home/nerio/pkg_t30/split/minervarr/src-linux-sony-headphones
+[submodule "packaging/windows"]
+	path = packaging/windows
+	url = https://github.com/minervarr/src-windows-matrix-player.git
