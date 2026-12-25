@@ -37,6 +37,13 @@ bool applyPayload(State& s, const uint8_t* p, size_t len);
 struct Request { uint8_t bytes[2]; };
 const Request* initialRequests(size_t* count);
 
+// True for names of Sony headphones that speak this control protocol (WH-/WF- series, e.g.
+// "WH-1000XM4"). Only the XM4 was measured; the rest of the series is assumed, not verified,
+// and a link to a headphone that does not answer simply reports it in State.error.
+inline bool isSonyHeadphoneName(const std::string& name) {
+    return name.rfind("WH-", 0) == 0 || name.rfind("WF-", 0) == 0;
+}
+
 // "Codec" label for the headphones' codec indicator byte, "" when not known.
 std::string codecIndicatorName(int value);
 

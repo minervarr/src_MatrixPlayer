@@ -9519,6 +9519,7 @@ void PlayerWindow::onAppEvent(int id, intptr_t p1, intptr_t p2) {
     case AppEvent::RequestPrev: onPrev(); break;
     case AppEvent::BtRouteChanged: onBtRouteChanged(); break;
     case AppEvent::SpeakerVolumeChanged: invalidate(); break;
+    case AppEvent::HeadphonesChanged: invalidate(); break;
     }
 }
 
@@ -9546,6 +9547,18 @@ void PlayerWindow::onBtRouteChanged() {
     // re-seeding then would throw away an edit the listener has made and not
     // yet applied.
     if (was.mac != btDevice_.mac) asBtEditLoaded_ = false;
+
+#ifdef MATRIX_HAVE_SONY
+    // Sony headphones get their own control link; anything else closes it. Opened only on a
+    // route CHANGE so the link is not torn down and rebuilt by every codec verdict.
+    if (was.mac != btDevice_.mac) {
+        headphones_.close();
+        if (!btDevice_.empty() && headphones::isSonyHeadphoneName(btDevice_.name)) {
+            headphones_.setOnChange([this] { host_->postAppEvent((int)AppEvent::HeadphonesChanged); });
+            headphones_.open(btDevice_.mac);
+        }
+    }
+#endif
 
     if (btDevice_.empty()) {
         btNotice_.clear();
@@ -10896,6 +10909,35 @@ void PlayerWindow::drawSignalChain(Canvas& canvas, const LayoutRect& area) {
                                 CLR_TEXT_PRIMARY);
                         else
                             row("Speaker volume", "connecting\xE2\x80\xA6", CLR_TEXT_DIM);
+                    }
+                }
+#endif
+#ifdef MATRIX_HAVE_SONY
+                if (headphones_.isOpen()) {
+                    // What the headphones themselves report, read back from them; a field the
+                    // headphones have not answered is shown as such, never filled in.
+                    const headphones::State hs = headphones_.state();
+                    if (!hs.error.empty()) {
+                        row("Headphone control", hs.error, CLR_WARNING);
+                    } else if (!hs.linked) {
+                        row("Headphone control", "connecting\xE2\x80\xA6", CLR_TEXT_DIM);
+                    } else {
+                        if (!hs.model.empty())
+                            row("Model", hs.model + (hs.firmware.empty() ? "" : "  firmware " + hs.firmware),
+                                CLR_TEXT_PRIMARY);
+                        if (hs.battery >= 0)
+                            row("Battery", std::to_string(hs.battery) + " %" + (hs.charging ? " (charging)" : ""),
+                                CLR_TEXT_PRIMARY);
+                        const char* nm = hs.noise == headphones::NoiseMode::Off ? "off"
+                                       : hs.noise == headphones::NoiseMode::NoiseCancelling ? "noise cancelling"
+                                       : hs.noise == headphones::NoiseMode::Ambient ? "ambient sound" : "";
+                        if (*nm)
+                            row("Noise control",
+                                std::string(nm) + (hs.ambientLevel >= 0 ? " (level " + std::to_string(hs.ambientLevel) + ")" : ""),
+                                CLR_TEXT_PRIMARY);
+                        if (hs.eqPreset >= 0)
+                            row("Headphone EQ", hs.eqPreset == 0 ? "off" : "preset " + std::to_string(hs.eqPreset),
+                                CLR_TEXT_PRIMARY);
                     }
                 }
 #endif

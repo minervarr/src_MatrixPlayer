@@ -46,6 +46,7 @@
 #endif
 #ifdef MATRIX_HAVE_XBOOM
 #include "os/speaker_volume.hh"
+#include "os/headphone_control.hh"
 #endif
 #endif
 #include "core/eq_profiles.h"
@@ -134,7 +135,10 @@ enum class AppEvent { TrackChange, ScanDone, ArtDecoded, RequestPlay,
                       // control link's reader thread; the app is render-on-
                       // demand, so without it the Signal chain page keeps
                       // showing the last frame drawn.
-                      SpeakerVolumeChanged };
+                      SpeakerVolumeChanged,
+                      // The headphones' own control link changed its state (battery,
+                      // noise cancelling, equaliser) on its worker thread.
+                      HeadphonesChanged };
 
 // The single repeating timer this app asks for: playback position updates.
 enum class TimerId { SeekUpdate };
@@ -1881,6 +1885,11 @@ private:
     // takes its single control channel from the phone app. Closed by NAME
     // wherever output_ is closed. UI thread only (its worker is internal).
     SpeakerVolume    speakerVol_;
+#endif
+#ifdef MATRIX_HAVE_SONY
+    // The headphones' OWN settings link (framework/sony), opened when a Sony headphone
+    // is the connected Bluetooth route and closed when it goes. UI thread only.
+    headphones::HeadphoneControl headphones_;
 #endif
 #endif
 
