@@ -10,7 +10,7 @@
 // matches, nothing is switched.
 //
 // This half is pure and header-only (no process, no PipeWire) so a test can pin it. NOT yet
-// exercised against a real card: see doc-sony-headphones/MATRIX_PLAYER.tex.
+// exercised against a real card: see doc_SonyHeadphones/MATRIX_PLAYER.tex.
 #include <algorithm>
 #include <cctype>
 #include <string>

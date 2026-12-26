@@ -1,14 +1,14 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("matrix_player")
 
-# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src-matrix-player
-# (../src-vulkan-canvas-engine, ../src-vulkan-font-engine). Override either with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=...
+# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src_MatrixPlayer
+# (../src_VkCanvasLbLaw, ../src_VulkanFontEngine). Override either with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=...
 # MATRIX_SRC_ROOT is this repository's root: it replaces CMAKE_SOURCE_DIR so that the program also
-# builds as a subproject of test-matrix-player (where CMAKE_SOURCE_DIR is the test repository).
+# builds as a subproject of test_MatrixPlayer (where CMAKE_SOURCE_DIR is the test repository).
 set(MATRIX_SRC_ROOT "${CMAKE_CURRENT_LIST_DIR}")
 get_filename_component(MINERVARR_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
-set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src-vulkan-canvas-engine"    CACHE PATH "src-vulkan-canvas-engine checkout (shared)")
-set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src-vulkan-font-engine" CACHE PATH "src-vulkan-font-engine checkout (shared)")
+set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src_VkCanvasLbLaw"    CACHE PATH "src_VkCanvasLbLaw checkout (shared)")
+set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine checkout (shared)")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -255,8 +255,8 @@ add_subdirectory(framework/audio_engine)
 # Linux only (BlueZ RFCOMM); the library skips its platform target with a
 # warning when the BlueZ headers are missing, and gui/ keys off the TARGET.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # framework/xboom is the portable core (src-lg-speaker-control); framework/xboom_linux is its
-    # Linux platform repository (BlueZ RFCOMM transport, src-linux-lg-speaker-control). The
+    # framework/xboom is the portable core (src_LgSpeakerControl); framework/xboom_linux is its
+    # Linux platform repository (BlueZ RFCOMM transport, src_linux_LgSpeakerControl). The
     # C ABI shared library is only for front ends that bind it, so it is not built here.
     set(XBOOM_BUILD_FFI OFF CACHE BOOL "" FORCE)
     add_subdirectory(framework/xboom xboom_build)
@@ -266,8 +266,8 @@ endif()
 # ---------- sony headphones (Sony MDR control link, framework/, firstparty) ----------
 # The headphones' OWN settings (noise cancelling, equaliser, battery) over their
 # RFCOMM channel — never the A2DP stream. framework/sony is the portable C11 core
-# (src-sony-headphones); framework/sony_linux is its Linux transport
-# (src-linux-sony-headphones, kernel RFCOMM sockets, no BlueZ library needed).
+# (src_SonyHeadphones); framework/sony_linux is its Linux transport
+# (src_linux_SonyHeadphones, kernel RFCOMM sockets, no BlueZ library needed).
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_subdirectory(framework/sony sony_build)
     add_subdirectory(framework/sony_linux sony_linux_build)
@@ -412,14 +412,14 @@ endif()
 # ---------- matrix_core (portable library: scan/db/eq/decode) ----------
 add_subdirectory(core)
 
-# (matrix_vkc_bench, the optional vk_compute benchmark, now lives in test-matrix-player.)
+# (matrix_vkc_bench, the optional vk_compute benchmark, now lives in test_MatrixPlayer.)
 
 # ---------- matrix_player (gui/, the executable) ----------
 add_subdirectory(gui)
 
-# (matrix_decoder_probe and matrix_ab_test now live in test-matrix-player.)
+# (matrix_decoder_probe and matrix_ab_test now live in test_MatrixPlayer.)
 
-# When built as a subproject (test-matrix-player), hand the global compiler flags set above
+# When built as a subproject (test_MatrixPlayer), hand the global compiler flags set above
 # (-fno-math-errno, -ffp-contract=off, MATRIX_ARCH_LEVEL) back to the parent so that the test
 # executables are compiled exactly like the program (as in the monolith, where they were global).
 if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

@@ -315,7 +315,7 @@ if(NOT MSVC)
     target_compile_options(theme_pack PRIVATE -Wall)
 endif()
 
-# (The pure-logic tests of the GUI live in test-matrix-player. Only the two Debug-only
+# (The pure-logic tests of the GUI live in test_MatrixPlayer. Only the two Debug-only
 # developer tools below stay here, because they compile the app's own sources through
 # variables defined in this file.)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")
