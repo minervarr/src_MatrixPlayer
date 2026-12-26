@@ -3,25 +3,31 @@
 	url = https://github.com/chirlu/soxr.git
 [submodule "libs/firstparty/audio_engine"]
 	path = framework/audio_engine
-	url = https://github.com/minervarr/src-audio-engine.git
+	url = https://github.com/minervarr/src_AudioEngine.git
 [submodule "libs/thirdparty/libjpeg-turbo"]
 	path = third_party/libjpeg-turbo
 	url = https://github.com/libjpeg-turbo/libjpeg-turbo.git
 [submodule "libs/firstparty/archive_engine"]
 	path = framework/archive_engine
-	url = https://github.com/minervarr/src-archive-engine.git
+	url = https://github.com/minervarr/src_ArchiveEngine.git
 [submodule "assets/fonts"]
 	path = assets/fonts
 	url = https://github.com/minervarr/assets-fonts
 [submodule "framework/xboom"]
 	path = framework/xboom
-	url = https://github.com/minervarr/src-lg-speaker-control.git
+	url = https://github.com/minervarr/src_LgSpeakerControl.git
 [submodule "android"]
 	path = android
-	url = https://github.com/minervarr/src-android-matrix-player.git
+	url = https://github.com/minervarr/src_android_MatrixPlayer.git
 [submodule "framework/xboom_linux"]
 	path = framework/xboom_linux
-	url = https://github.com/minervarr/src-linux-lg-speaker-control.git
+	url = https://github.com/minervarr/src_linux_LgSpeakerControl.git
+[submodule "framework/sony"]
+	path = framework/sony
+	url = https://github.com/minervarr/src_SonyHeadphones.git
+[submodule "framework/sony_linux"]
+	path = framework/sony_linux
+	url = https://github.com/minervarr/src_linux_SonyHeadphones.git
 [submodule "packaging/windows"]
 	path = packaging/windows
-	url = https://github.com/minervarr/src-windows-matrix-player.git
+	url = https://github.com/minervarr/src_windows_MatrixPlayer.git

@@ -141,7 +141,7 @@ else()
     # the AutoEQ key — is in MATRIX_BT_CODEC_SOURCE with the portable half,
     # because the capture tool needs that one and never needs an output.
     if(TARGET ae_bluetooth)
-        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/bt_output.cc src/os/bt_claim.cc)
+        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/bt_output.cc src/os/bt_claim.cc src/os/pipewire_codec.cc)
         list(APPEND MATRIX_LINUX_AUDIO_LIBS ae_bluetooth)
     endif()
 
@@ -151,6 +151,13 @@ else()
     if(TARGET xboom_platform_linux)
         list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/speaker_volume.cc)
         list(APPEND MATRIX_LINUX_AUDIO_LIBS xboom_platform_linux)
+    endif()
+
+    # The headphones' own settings (framework/sony, framework/sony_linux): a link of
+    # its own to Sony headphones, independent of the A2DP backend.
+    if(TARGET sonyLinux)
+        list(APPEND MATRIX_LINUX_AUDIO_SOURCES src/os/headphone_state.cc src/os/headphone_control.cc)
+        list(APPEND MATRIX_LINUX_AUDIO_LIBS sonyLinux)
     endif()
 
     add_executable(matrix_player
@@ -169,6 +176,9 @@ else()
     endif()
     if(TARGET xboom_platform_linux)
         target_compile_definitions(matrix_player PRIVATE MATRIX_HAVE_XBOOM)
+    endif()
+    if(TARGET sonyLinux)
+        target_compile_definitions(matrix_player PRIVATE MATRIX_HAVE_SONY)
     endif()
 
     target_include_directories(matrix_player PRIVATE
@@ -305,7 +315,7 @@ if(NOT MSVC)
     target_compile_options(theme_pack PRIVATE -Wall)
 endif()
 
-# (The pure-logic tests of the GUI live in test-matrix-player. Only the two Debug-only
+# (The pure-logic tests of the GUI live in test_MatrixPlayer. Only the two Debug-only
 # developer tools below stay here, because they compile the app's own sources through
 # variables defined in this file.)
 if(CMAKE_BUILD_TYPE STREQUAL "Debug")

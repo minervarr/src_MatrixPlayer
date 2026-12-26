@@ -1,14 +1,14 @@
 cmake_minimum_required(VERSION 3.22.1)
 project("matrix_player")
 
-# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src-matrix-player
-# (../src-vulkan-canvas-engine, ../src-vulkan-font-engine). Override either with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=...
+# ---- Shared first-party libraries: ONE checkout of each, as SIBLING repositories of src_MatrixPlayer
+# (../src_VkCanvasLbLaw, ../src_VulkanFontEngine). Override either with -DVK_CANVAS_DIR=... -DFONT_ENGINE_DIR=...
 # MATRIX_SRC_ROOT is this repository's root: it replaces CMAKE_SOURCE_DIR so that the program also
-# builds as a subproject of test-matrix-player (where CMAKE_SOURCE_DIR is the test repository).
+# builds as a subproject of test_MatrixPlayer (where CMAKE_SOURCE_DIR is the test repository).
 set(MATRIX_SRC_ROOT "${CMAKE_CURRENT_LIST_DIR}")
 get_filename_component(MINERVARR_ROOT "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
-set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src-vulkan-canvas-engine"    CACHE PATH "src-vulkan-canvas-engine checkout (shared)")
-set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src-vulkan-font-engine" CACHE PATH "src-vulkan-font-engine checkout (shared)")
+set(VK_CANVAS_DIR   "${MINERVARR_ROOT}/src_VkCanvasLbLaw"    CACHE PATH "src_VkCanvasLbLaw checkout (shared)")
+set(FONT_ENGINE_DIR "${MINERVARR_ROOT}/src_VulkanFontEngine" CACHE PATH "src_VulkanFontEngine checkout (shared)")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -171,12 +171,6 @@ if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     string(APPEND CMAKE_EXE_LINKER_FLAGS " -fuse-ld=lld")
 endif()
 
-# Standalone dev tool, not part of the shipped player — off by default so a
-# normal build never compiles or links it. Turn on with
-# `cmake -B build -DMATRIX_BUILD_AB_TEST=ON`. Windows-only (uses <windows.h>
-# directly) regardless of this flag.
-option(MATRIX_BUILD_AB_TEST "Build the standalone audio A/B comparison tool (tools/ab_test.cpp)" OFF)
-
 # ---------- libjpeg-turbo (higher-fidelity JPEG decode for album art) ----------
 # libjpeg-turbo's own CMakeLists.txt refuses add_subdirectory() (it FATAL_ERRORs
 # unless it's the top-level project) — build it out-of-tree via ExternalProject
@@ -261,12 +255,22 @@ add_subdirectory(framework/audio_engine)
 # Linux only (BlueZ RFCOMM); the library skips its platform target with a
 # warning when the BlueZ headers are missing, and gui/ keys off the TARGET.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    # framework/xboom is the portable core (src-lg-speaker-control); framework/xboom_linux is its
-    # Linux platform repository (BlueZ RFCOMM transport, src-linux-lg-speaker-control). The
+    # framework/xboom is the portable core (src_LgSpeakerControl); framework/xboom_linux is its
+    # Linux platform repository (BlueZ RFCOMM transport, src_linux_LgSpeakerControl). The
     # C ABI shared library is only for front ends that bind it, so it is not built here.
     set(XBOOM_BUILD_FFI OFF CACHE BOOL "" FORCE)
     add_subdirectory(framework/xboom xboom_build)
     add_subdirectory(framework/xboom_linux xboom_linux_build)
+endif()
+
+# ---------- sony headphones (Sony MDR control link, framework/, firstparty) ----------
+# The headphones' OWN settings (noise cancelling, equaliser, battery) over their
+# RFCOMM channel — never the A2DP stream. framework/sony is the portable C11 core
+# (src_SonyHeadphones); framework/sony_linux is its Linux transport
+# (src_linux_SonyHeadphones, kernel RFCOMM sockets, no BlueZ library needed).
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_subdirectory(framework/sony sony_build)
+    add_subdirectory(framework/sony_linux sony_linux_build)
 endif()
 
 # ---------- vk_canvas (Vulkan 2D canvas engine, framework/, firstparty submodule) ----------
@@ -408,32 +412,14 @@ endif()
 # ---------- matrix_core (portable library: scan/db/eq/decode) ----------
 add_subdirectory(core)
 
-# ---------- matrix_decoder_probe (opens a file with the player's own Decoder; used by musicAudioCreator's release checks) ----------
-add_executable(matrix_decoder_probe tools/decoder_probe.cpp)
-target_link_libraries(matrix_decoder_probe PRIVATE matrix_core)
-
-# (matrix_vkc_bench, the optional vk_compute benchmark, now lives in test-matrix-player.)
+# (matrix_vkc_bench, the optional vk_compute benchmark, now lives in test_MatrixPlayer.)
 
 # ---------- matrix_player (gui/, the executable) ----------
 add_subdirectory(gui)
 
-# ---------- matrix_ab_test (standalone A/B test tool, opt-in, Windows-only) ----------
-if(MATRIX_BUILD_AB_TEST AND WIN32)
-    add_executable(matrix_ab_test tools/ab_test.cpp)
-    set_target_properties(matrix_ab_test PROPERTIES WIN32_EXECUTABLE FALSE)
-    if(MSVC)
-        target_compile_options(matrix_ab_test PRIVATE /W3)
-    else()
-        target_compile_options(matrix_ab_test PRIVATE -Wall)
-    endif()
-    target_compile_definitions(matrix_ab_test PRIVATE NOMINMAX)
-    target_link_libraries(matrix_ab_test PRIVATE ae_usb winusb setupapi avrt)
-elseif(MATRIX_BUILD_AB_TEST)
-    message(WARNING "MATRIX_BUILD_AB_TEST uses <windows.h> directly and is "
-                     "Windows-only — ignored on this platform.")
-endif()
+# (matrix_decoder_probe and matrix_ab_test now live in test_MatrixPlayer.)
 
-# When built as a subproject (test-matrix-player), hand the global compiler flags set above
+# When built as a subproject (test_MatrixPlayer), hand the global compiler flags set above
 # (-fno-math-errno, -ffp-contract=off, MATRIX_ARCH_LEVEL) back to the parent so that the test
 # executables are compiled exactly like the program (as in the monolith, where they were global).
 if(NOT CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

@@ -46,6 +46,7 @@
 #endif
 #ifdef MATRIX_HAVE_XBOOM
 #include "os/speaker_volume.hh"
+#include "os/headphone_control.hh"
 #endif
 #endif
 #include "core/eq_profiles.h"
@@ -134,7 +135,10 @@ enum class AppEvent { TrackChange, ScanDone, ArtDecoded, RequestPlay,
                       // control link's reader thread; the app is render-on-
                       // demand, so without it the Signal chain page keeps
                       // showing the last frame drawn.
-                      SpeakerVolumeChanged };
+                      SpeakerVolumeChanged,
+                      // The headphones' own control link changed its state (battery,
+                      // noise cancelling, equaliser) on its worker thread.
+                      HeadphonesChanged };
 
 // The single repeating timer this app asks for: playback position updates.
 enum class TimerId { SeekUpdate };
@@ -828,6 +832,24 @@ private:
 
     void drawBluetoothCodecSection(Canvas& canvas, const Rect& c, float& y, float pad);
     bool handleBluetoothCodecClick(int x, int y);
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    // "Best codec": asks the sound server (PipeWire) for the best codec the headphones offer and
+    // confirms it by reading it back. Runs on a worker thread; the sentence below is what it said.
+    LayoutRect btBestCodecRc_{};
+    std::mutex btCodecMu_;
+    std::string btCodecMsg_;
+    std::atomic<bool> btCodecBusy_{false};
+    std::thread btCodecThread_;   // joined before a new request and in the destructor
+    bool handleBestCodecClick(int x, int y);
+#endif
+#ifdef MATRIX_HAVE_SONY
+    // Noise-control buttons of the connected Sony headphones. Rects are cleared every frame the
+    // panel is drawn, so a control that is not drawn is never clickable.
+    LayoutRect hpNcOffRc_{}, hpNcOnRc_{}, hpAmbientRc_{};
+    // Equaliser presets the XM4 declared (off, bright, excited, mellow, relaxed, vocal, treble, bass, speech).
+    LayoutRect hpEqRc_[9]{};
+    bool handleHeadphoneClick(int x, int y);
+#endif
     void seedBtEditFromDevice();
 #ifdef _WIN32
     std::vector<WasapiDeviceInfo> asWasapiDevices_;  // index 0 shown as "(Default device)"
@@ -1881,6 +1903,11 @@ private:
     // takes its single control channel from the phone app. Closed by NAME
     // wherever output_ is closed. UI thread only (its worker is internal).
     SpeakerVolume    speakerVol_;
+#endif
+#ifdef MATRIX_HAVE_SONY
+    // The headphones' OWN settings link (framework/sony), opened when a Sony headphone
+    // is the connected Bluetooth route and closed when it goes. UI thread only.
+    headphones::HeadphoneControl headphones_;
 #endif
 #endif
 

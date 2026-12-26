@@ -17,7 +17,9 @@
 #include "os/file_byte_reader.hh"
 #include "utf8.hh"
 #ifdef MATRIX_HAVE_BLUETOOTH
-#include "os/bt_claim.hh"   // claim/release the adapter from PipeWire
+#include "os/bt_claim.hh"
+#include "os/pipewire_codec.hh"
+#include <thread>   // claim/release the adapter from PipeWire
 #endif
 #include <cstdio>
 #include <cstdlib>
@@ -5881,6 +5883,12 @@ void PlayerWindow::onPanelClick(int x, int y) {
         // AAudio branch, below them, and its rects are empty on every other
         // backend, so this can never swallow a click meant for something else.
         if (handleBluetoothCodecClick(x, y)) return;
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+        if (handleBestCodecClick(x, y)) return;
+#endif
+#ifdef MATRIX_HAVE_SONY
+        if (handleHeadphoneClick(x, y)) return;
+#endif
         for (int i = 0; i < (int)asBackendRowRects_.size(); i++)
             if (ptInRect(asBackendRowRects_[i], x, y)) {
                 asBackendSelIdx_ = i;
@@ -6354,6 +6362,13 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                                            metrics_.space(panels::kMinActionBtnW), byApply, (int)btnH,
                                            true, true);
     asBtnApply_ = asRects[0];
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    btBestCodecRc_ = LayoutRect{};
+#endif
+#ifdef MATRIX_HAVE_SONY
+    hpNcOffRc_ = hpNcOnRc_ = hpAmbientRc_ = LayoutRect{};
+    for (auto& r : hpEqRc_) r = LayoutRect{};
+#endif
     panels::drawButton(canvas, asBtnApply_, "Apply", asHoverApply_, metrics_.text.body, true, true);
 
     const auto bodyClip = canvas.saveClip();
@@ -6535,6 +6550,66 @@ void PlayerWindow::drawAudioSettings(Canvas& canvas, const LayoutRect& area) {
                     "use Bluetooth output or its microphone until you close Matrix Player or apply another output.",
                     CLR_WARNING);
         }
+        if (!btDevice_.empty()) {
+            // Asks the SOUND SERVER, not the headphones. Probed, switched, then read back; if the
+            // server does not list a known codec nothing changes and the sentence says so.
+            y += metrics_.space(SP_SM);
+            const float cbH = metrics_.space(50.0f);
+            btBestCodecRc_ = { (int)(c.x + pad), (int)y,
+                               (int)(c.x + pad + metrics_.space(260.0f)), (int)(y + cbH) };
+            panels::drawButton(canvas, btBestCodecRc_, btCodecBusy_.load() ? "Switching..." : "Best codec",
+                               false, metrics_.text.body, false, !btCodecBusy_.load());
+            y += cbH + metrics_.space(SP_SM);
+            std::string msg;
+            { std::lock_guard<std::mutex> lk(btCodecMu_); msg = btCodecMsg_; }
+            if (!msg.empty()) caption(msg.c_str(), CLR_TEXT_DIM);
+        }
+#ifdef MATRIX_HAVE_SONY
+        if (headphones_.isOpen()) {
+            // The headphones' OWN noise control, not the A2DP stream. What is shown as active is
+            // what the headphones last reported, read back after each write.
+            const headphones::State hs = headphones_.state();
+            y += metrics_.space(SP_SM);
+            caption("Headphone noise control (their own setting):", CLR_TEXT_DIM);
+            if (!hs.error.empty()) {
+                caption(hs.error.c_str(), CLR_WARNING);
+            } else if (!hs.linked) {
+                caption("Connecting to the headphones...", CLR_TEXT_DIM);
+            } else {
+                const float hbH = metrics_.space(50.0f);
+                const float hbW = metrics_.space(200.0f);
+                float hx = (float)c.x + pad;
+                const bool isOff = hs.noise == headphones::NoiseMode::Off;
+                const bool isNc  = hs.noise == headphones::NoiseMode::NoiseCancelling;
+                const bool isAmb = hs.noise == headphones::NoiseMode::Ambient;
+                hpNcOffRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpNcOffRc_, "Off", false, metrics_.text.body, isOff, true);
+                hx += hbW + metrics_.space(SP_SM);
+                hpNcOnRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpNcOnRc_, "Noise cancelling", false, metrics_.text.body, isNc, true);
+                hx += hbW + metrics_.space(SP_SM);
+                hpAmbientRc_ = { (int)hx, (int)y, (int)(hx + hbW), (int)(y + hbH) };
+                panels::drawButton(canvas, hpAmbientRc_, "Ambient", false, metrics_.text.body, isAmb, true);
+                y += hbH + metrics_.space(SP_SM);
+
+                // Equaliser presets of the headphones themselves. Names and ids as the app's
+                // own enum has them (book/17_xm4Capabilities.tex): 0 off, 0x10.. the presets.
+                static const struct { const char* name; int id; } kEq[9] = {
+                    {"EQ off", 0x00}, {"Bright", 0x10}, {"Excited", 0x11}, {"Mellow", 0x12},
+                    {"Relaxed", 0x13}, {"Vocal", 0x14}, {"Treble", 0x15}, {"Bass", 0x16}, {"Speech", 0x17}};
+                const float eqW = metrics_.space(150.0f);
+                float ex = (float)c.x + pad;
+                for (int i = 0; i < 9; ++i) {
+                    if (ex + eqW > (float)c.x + (float)c.w - pad) { ex = (float)c.x + pad; y += hbH + metrics_.space(SP_SM); }
+                    hpEqRc_[i] = { (int)ex, (int)y, (int)(ex + eqW), (int)(y + hbH) };
+                    panels::drawButton(canvas, hpEqRc_[i], kEq[i].name, false, metrics_.text.body,
+                                       hs.eqPreset == kEq[i].id, true);
+                    ex += eqW + metrics_.space(SP_SM);
+                }
+                y += hbH + metrics_.space(SP_SM);
+            }
+        }
+#endif
         y += metrics_.space(SP_MD);
     }
 #endif
@@ -6782,6 +6857,37 @@ void PlayerWindow::drawBluetoothCodecSection(Canvas& canvas, const Rect& c, floa
 // Returns true when the click was this section's. Each control cycles rather
 // than opening a menu: a popup is a second surface to lay out and dismiss, and
 // these are four short lists.
+#ifdef MATRIX_HAVE_SONY
+// A click on one of the headphones' noise-control buttons. The write is queued and read back by
+// the control worker; the button only looks selected once the headphones have said so.
+bool PlayerWindow::handleHeadphoneClick(int x, int y) {
+    if (ptInRect(hpNcOffRc_, x, y))   { headphones_.setNoiseMode(headphones::NoiseMode::Off); return true; }
+    if (ptInRect(hpNcOnRc_, x, y))    { headphones_.setNoiseMode(headphones::NoiseMode::NoiseCancelling); return true; }
+    if (ptInRect(hpAmbientRc_, x, y)) { headphones_.setNoiseMode(headphones::NoiseMode::Ambient, 10); return true; }
+    static const int kEqIds[9] = {0x00, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17};
+    for (int i = 0; i < 9; ++i)
+        if (ptInRect(hpEqRc_[i], x, y)) { headphones_.setEqPreset(kEqIds[i]); return true; }
+    return false;
+}
+#endif
+
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+bool PlayerWindow::handleBestCodecClick(int x, int y) {
+    if (!ptInRect(btBestCodecRc_, x, y)) return false;
+    if (btCodecBusy_.exchange(true)) return true;   // one request at a time
+    if (btCodecThread_.joinable()) btCodecThread_.join();   // the previous one has finished
+    const std::string mac = btDevice_.mac;
+    btCodecThread_ = std::thread([this, mac] {
+        pwcodec::Result r = pwcodec::selectBest(mac);
+        { std::lock_guard<std::mutex> lk(btCodecMu_); btCodecMsg_ = r.message; }
+        btCodecBusy_.store(false);
+        host_->postAppEvent((int)AppEvent::HeadphonesChanged);
+    });
+    invalidate();
+    return true;
+}
+#endif
+
 bool PlayerWindow::handleBluetoothCodecClick(int x, int y) {
     if (ptInRect(asBtEnableRc_, x, y)) {
         // The system dialog. The result is not read back — this app's activity
@@ -9519,6 +9625,7 @@ void PlayerWindow::onAppEvent(int id, intptr_t p1, intptr_t p2) {
     case AppEvent::RequestPrev: onPrev(); break;
     case AppEvent::BtRouteChanged: onBtRouteChanged(); break;
     case AppEvent::SpeakerVolumeChanged: invalidate(); break;
+    case AppEvent::HeadphonesChanged: invalidate(); break;
     }
 }
 
@@ -9546,6 +9653,18 @@ void PlayerWindow::onBtRouteChanged() {
     // re-seeding then would throw away an edit the listener has made and not
     // yet applied.
     if (was.mac != btDevice_.mac) asBtEditLoaded_ = false;
+
+#ifdef MATRIX_HAVE_SONY
+    // Sony headphones get their own control link; anything else closes it. Opened only on a
+    // route CHANGE so the link is not torn down and rebuilt by every codec verdict.
+    if (was.mac != btDevice_.mac) {
+        headphones_.close();
+        if (!btDevice_.empty() && headphones::isSonyHeadphoneName(btDevice_.name)) {
+            headphones_.setOnChange([this] { host_->postAppEvent((int)AppEvent::HeadphonesChanged); });
+            headphones_.open(btDevice_.mac);
+        }
+    }
+#endif
 
     if (btDevice_.empty()) {
         btNotice_.clear();
@@ -10899,6 +11018,35 @@ void PlayerWindow::drawSignalChain(Canvas& canvas, const LayoutRect& area) {
                     }
                 }
 #endif
+#ifdef MATRIX_HAVE_SONY
+                if (headphones_.isOpen()) {
+                    // What the headphones themselves report, read back from them; a field the
+                    // headphones have not answered is shown as such, never filled in.
+                    const headphones::State hs = headphones_.state();
+                    if (!hs.error.empty()) {
+                        row("Headphone control", hs.error, CLR_WARNING);
+                    } else if (!hs.linked) {
+                        row("Headphone control", "connecting\xE2\x80\xA6", CLR_TEXT_DIM);
+                    } else {
+                        if (!hs.model.empty())
+                            row("Model", hs.model + (hs.firmware.empty() ? "" : "  firmware " + hs.firmware),
+                                CLR_TEXT_PRIMARY);
+                        if (hs.battery >= 0)
+                            row("Battery", std::to_string(hs.battery) + " %" + (hs.charging ? " (charging)" : ""),
+                                CLR_TEXT_PRIMARY);
+                        const char* nm = hs.noise == headphones::NoiseMode::Off ? "off"
+                                       : hs.noise == headphones::NoiseMode::NoiseCancelling ? "noise cancelling"
+                                       : hs.noise == headphones::NoiseMode::Ambient ? "ambient sound" : "";
+                        if (*nm)
+                            row("Noise control",
+                                std::string(nm) + (hs.ambientLevel >= 0 ? " (level " + std::to_string(hs.ambientLevel) + ")" : ""),
+                                CLR_TEXT_PRIMARY);
+                        if (hs.eqPreset >= 0)
+                            row("Headphone EQ", hs.eqPreset == 0 ? "off" : "preset " + std::to_string(hs.eqPreset),
+                                CLR_TEXT_PRIMARY);
+                    }
+                }
+#endif
                 note("Re-encoded by the Bluetooth stack after everything above.",
                      CLR_TEXT_DIM);
             }
@@ -11796,6 +11944,14 @@ void PlayerWindow::shutdown() {
     // never touches the Renderer, but a decode completing after this point
     // would notify a dying window.
     stopArtDecodeThread();
+#if defined(MATRIX_HAVE_BLUETOOTH) && !defined(_WIN32)
+    // The best-codec worker runs `pactl`; wait for it (each call is bounded to 4 s) so it never
+    // touches a destroyed window.
+    if (btCodecThread_.joinable()) btCodecThread_.join();
+#endif
+#ifdef MATRIX_HAVE_SONY
+    headphones_.close();
+#endif
     lap("workers");
     // Same rule as applyAudioSettingsPanel(): close the backend by name rather
     // than leaving it to ~PlayerWindow, so teardown order is stated here.
